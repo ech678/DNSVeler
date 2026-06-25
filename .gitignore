@@ -1,0 +1,6 @@
+llms-full.txt
+prompts.md
+.DS_Store
+.vscode/
+dist/
+node_modules/

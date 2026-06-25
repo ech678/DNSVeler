@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="mdui-theme-auto">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DNSVeler</title>
+  <link rel="icon" type="image/png" href="icon.png">
+  <link rel="stylesheet" href="https://unpkg.com/mdui@2.0.3/mdui.css">
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Outlined" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+  <script src="https://unpkg.com/mdui@2.0.3/mdui.global.js"></script>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      background-color: rgb(var(--mdui-color-background));
+      color: rgb(var(--mdui-color-on-background));
+      font-family: var(--mdui-font-family);
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 2rem 1rem 6rem;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 1rem;
+    }
+
+    .provider-card {
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 0.75rem;
+      transition: transform 0.2s cubic-bezier(0.2, 0, 0, 1);
+    }
+
+    .provider-card:hover {
+      transform: translateY(-2px);
+    }
+
+    .domain-text {
+      font-size: 0.75rem;
+      color: rgb(var(--mdui-color-on-surface-variant));
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .card-content {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .fab-container {
+      position: fixed;
+      right: 2rem;
+      bottom: 2rem;
+      z-index: 100;
+    }
+
+    @media (max-width: 600px) {
+      .fab-container {
+        right: 1rem;
+        bottom: 1rem;
+      }
+    }
+  </style>
+</head>
+
+<body v-scope @vue:mounted="mounted">
+  <mdui-top-app-bar>
+    <img src="icon.png" alt="DNSVeler Logo" style="width: 24px; height: 24px; margin-left: 0.75rem; margin-right: 0.25rem; margin-top: auto; margin-bottom: auto; border-radius: 4px; object-fit: contain; align-self: center; display: inline-block;">
+    <mdui-top-app-bar-title style="margin-left: 0.5rem;">DNSVeler</mdui-top-app-bar-title>
+    <div style="flex-grow: 1"></div>
+    <mdui-button-icon icon="info" @click="toggleAnnouncement" title="关于本站与公告"></mdui-button-icon>
+    <mdui-button-icon icon="palette" @click="$refs.colorPicker.click()" title="切换主题色"></mdui-button-icon>
+    <input type="color" ref="colorPicker" style="display: none;" @input="changeColor($event)">
+    <mdui-button-icon :icon="isDark ? 'light_mode' : 'dark_mode'" @click="toggleTheme"
+      :title="isDark ? '切换亮色模式' : '切换暗色模式'"></mdui-button-icon>
+    <mdui-button-icon icon="settings" @click="openSettingsDialog" title="节点管理"></mdui-button-icon>
+  </mdui-top-app-bar>
+
+  <div class="container">
+    <mdui-linear-progress v-if="isTesting" :value="progress"
+      style="margin-bottom: 1.5rem; border-radius: 4px;"></mdui-linear-progress>
+    <div v-else style="height: 4px; margin-bottom: 1.5rem;"></div>
+
+    <!-- 网站公告栏 / 公告牌 -->
+    <mdui-card v-if="showAnnouncement" variant="filled"
+      style="padding: 1.5rem; margin-bottom: 1.5rem; position: relative; display: block; width: 100%; box-sizing: border-box; background-color: rgb(var(--mdui-color-secondary-container)); color: rgb(var(--mdui-color-on-secondary-container)); border: none;">
+      <mdui-button-icon icon="close" style="position: absolute; top: 0.5rem; right: 0.5rem;" @click="dismissAnnouncement" title="关闭公告"></mdui-button-icon>
+      <div style="display: flex; gap: 1rem; align-items: flex-start;">
+        <mdui-icon name="campaign" style="font-size: 2.25rem; color: rgb(var(--mdui-color-on-secondary-container)); margin-top: 0.25rem;"></mdui-icon>
+        <div style="flex: 1; min-width: 0;">
+          <h3 style="margin: 0 0 0.5rem 0; font-size: 1.125rem; font-weight: 500; display: flex; align-items: center; gap: 0.5rem;">
+            DNSVeler 公告与提示
+          </h3>
+          <div style="font-size: 0.875rem; line-height: 1.6; color: rgb(var(--mdui-color-on-secondary-container)); opacity: 0.85;">
+            <ul style="margin: 0; padding-left: 1.25rem;">
+              <li><strong>本地测速原理</strong>：本站通过向各大 DoH 端点发送虚拟请求并计算平均响应延迟与抖动，为您选择最快解析方案提供数据支持。</li>
+              <li><strong>当前网络 DNS</strong>：上面横幅检测的 DNS IP 反映您当前的出口，如果其支持 EDNS Client Subnet (ECS)，则会更贴近您本地的真实位置。</li>
+              <li><strong>报错原因排查</strong>：部分节点如果测速失败，多数是因为跨境网络被阻断（超时），或是由于浏览器同源安全策略（CORS 拦截）。</li>
+              <li><strong>如何配置</strong>：直接点击下方的测速卡片，即可快速获得适配您系统终端的加密 DNS 配置脚本与步骤。</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </mdui-card>
+    <!-- 用户专属横幅 -->
+    <mdui-card variant="filled"
+      style="padding: 1.5rem; margin-bottom: 1.5rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
+      <div>
+        <h2 style="margin: 0 0 0.5rem 0; font-size: 1.25rem; font-weight: 500;">
+          亲爱的 {{ osName }} 用户您好！
+        </h2>
+        <div
+          style="color: rgb(var(--mdui-color-on-surface-variant)); font-size: 0.875rem; display: flex; align-items: center; gap: 0.5rem;">
+          <mdui-icon name="public" style="font-size: 1.125rem;"></mdui-icon>
+          当前使用的 DNS IP: <strong style="color: rgb(var(--mdui-color-primary));">{{ currentDnsIp }}</strong>
+        </div>
+      </div>
+      <mdui-button variant="tonal" icon="edit" @click="openSettingsDialog">修改测速节点</mdui-button>
+    </mdui-card>
+
+    <div class="grid">
+      <div v-for="provider in providers" :key="provider.url" style="display: flex; flex-direction: column;">
+        <mdui-card clickable @click="openDialog(provider)" class="provider-card" :variant="getCardVariant(provider)"
+          style="flex: 1;">
+          <div style="display: flex; align-items: center; gap: 0.75rem;">
+            <mdui-icon :name="getIcon(provider)"
+              style="font-size: 1.5rem; color: rgb(var(--mdui-color-primary));"></mdui-icon>
+            <div style="flex: 1; min-width: 0;">
+              <h3 style="margin: 0; font-size: 1rem; font-weight: 500;">{{ provider.name }}</h3>
+              <div class="domain-text">{{ provider.hostname }}</div>
+            </div>
+          </div>
+
+          <div class="card-content">
+            <div v-if="provider.latency !== null"
+              style="display: flex; width: 100%; justify-content: space-between; align-items: center;">
+              <div style="display: flex; align-items: baseline; gap: 0.25rem; color: rgb(var(--mdui-color-primary));">
+                <span style="font-size: 2rem; line-height: 1; font-weight: 400;">{{ Math.round(provider.latency)
+                  }}</span>
+                <span style="font-size: 0.875rem; font-weight: 500;">ms</span>
+              </div>
+              <div v-if="provider.jitter !== null" title="网络抖动"
+                style="color: rgb(var(--mdui-color-on-surface-variant)); font-size: 0.875rem; display: flex; align-items: center; gap: 0.25rem; cursor: help;">
+                <mdui-icon name="show_chart" style="font-size: 1rem;"></mdui-icon>
+                <span v-text="Math.round(provider.jitter)"></span>
+              </div>
+            </div>
+
+            <div v-else-if="provider.error"
+              style="color: rgb(var(--mdui-color-error)); font-size: 0.875rem; font-weight: 500; display: flex; align-items: center; gap: 0.25rem;">
+              <mdui-icon name="error" style="font-size: 1.25rem;"></mdui-icon> {{ provider.errorMsg || '测试失败' }}
+            </div>
+
+            <div v-else-if="provider.testing">
+              <mdui-circular-progress style="width: 1.5rem; height: 1.5rem;"></mdui-circular-progress>
+            </div>
+
+            <div v-else style="color: rgb(var(--mdui-color-on-surface-variant)); font-size: 0.875rem;">-</div>
+          </div>
+        </mdui-card>
+      </div>
+    </div>
+  </div>
+
+  <div class="fab-container">
+    <mdui-fab extended icon="play_arrow" @click="startTest" :loading="isTesting">
+      {{ isTesting ? '测速中' : '开始测速' }}
+    </mdui-fab>
+  </div>
+
+  <mdui-dialog :open="dialogOpen" @closed="dialogOpen = false" close-on-esc close-on-overlay-click>
+    <mdui-dialog-title>应用 {{ selectedProvider?.name }}</mdui-dialog-title>
+    <div style="margin-top: 1rem;">
+      <mdui-tabs :value="currentTab" @change="currentTab = $event.target.value" placement="top">
+        <mdui-tab v-for="tab in tabsOrder" :key="tab.value" :value="tab.value">{{ tab.label }}</mdui-tab>
+
+        <mdui-tab-panel slot="panel" value="browser" style="padding-top: 1rem;">
+          <p>大部分现代浏览器可直接在设置中配置 DoH：</p>
+          <div
+            style="position: relative; background: rgb(var(--mdui-color-surface-container)); border-radius: 0.5rem; overflow: hidden;">
+            <mdui-button-icon icon="content_copy" @click="copyCode('code-browser')"
+              style="position: absolute; top: 0.5rem; right: 0.5rem; z-index: 1;" title="复制"></mdui-button-icon>
+            <div id="code-browser"
+              style="padding: 1.25rem; padding-right: 3.5rem; overflow-x: auto; font-family: monospace;">{{
+              selectedProvider?.url }}</div>
+          </div>
+          <p style="font-size: 0.875rem; color: rgb(var(--mdui-color-on-surface-variant)); margin-top: 1rem;">
+            <strong>Chrome / Edge：</strong>设置 > 隐私和安全 > 安全 > 使用安全 DNS > 自定义<br>
+            <strong>Firefox：</strong>设置 > 隐私与安全 > 基于 HTTPS 的 DNS > 自定义
+          </p>
+        </mdui-tab-panel>
+
+        <mdui-tab-panel slot="panel" value="android" style="padding-top: 1rem;">
+          <p>安卓 9 及以上版本原生支持加密 DNS（Private DNS）：</p>
+          <div
+            style="position: relative; background: rgb(var(--mdui-color-surface-container)); border-radius: 0.5rem; overflow: hidden;">
+            <mdui-button-icon icon="content_copy" @click="copyCode('code-android')"
+              style="position: absolute; top: 0.5rem; right: 0.5rem; z-index: 1;" title="复制"></mdui-button-icon>
+            <div id="code-android"
+              style="padding: 1.25rem; padding-right: 3.5rem; overflow-x: auto; font-family: monospace; font-size: 1rem;">
+              {{ selectedProvider?.hostname }}</div>
+          </div>
+          <p style="font-size: 0.875rem; color: rgb(var(--mdui-color-on-surface-variant)); margin-top: 1rem;">
+            进入 <strong>设置</strong> > <strong>网络和互联网</strong> > <strong>私人 DNS</strong> (或在设置中直接搜索“私人 DNS”)<br>
+            选择“私人 DNS 提供商主机名”，并粘贴上面的域名即可。
+          </p>
+        </mdui-tab-panel>
+
+        <mdui-tab-panel slot="panel" value="ios" style="padding-top: 1rem;">
+          <p>iOS 14 及以上版本原生支持全局加密 DNS，但通常需要通过描述文件安装：</p>
+          <p style="font-size: 0.875rem; color: rgb(var(--mdui-color-on-surface-variant));">
+            由于系统限制，您无法直接在设置中填入 DoH 地址。<br>
+            建议操作：<br>
+            1. 在 Safari 中搜索 <strong>"{{ selectedProvider?.name }} DoH 苹果描述文件"</strong> 下载并安装
+            <code>.mobileconfig</code>。<br>
+            2. 或使用第三方网络代理软件，在 DNS 设置中填入 <code>{{ selectedProvider?.url }}</code>。
+          </p>
+        </mdui-tab-panel>
+
+        <mdui-tab-panel slot="panel" value="windows" style="padding-top: 1rem;">
+          <p>请以<strong>管理员身份</strong>打开 PowerShell，然后复制粘贴并回车（仅限 Windows 11）：</p>
+          <div
+            style="position: relative; background: rgb(var(--mdui-color-surface-container)); border-radius: 0.5rem; overflow: hidden;">
+            <mdui-button-icon icon="content_copy" @click="copyCode('code-win')"
+              style="position: absolute; top: 0.5rem; right: 0.5rem; z-index: 1;" title="复制"></mdui-button-icon>
+            <div id="code-win"
+              style="padding: 1.25rem; padding-right: 3.5rem; overflow-x: auto; white-space: pre; font-family: monospace; font-size: 0.875rem;">$hostName = "{{ selectedProvider?.hostname }}"
+$dohUrl = "{{ selectedProvider?.url }}"
+$ip = (Resolve-DnsName -Name $hostName -Type A -ErrorAction Stop).IPAddress[0]
+Add-DnsClientDohServerAddress -ServerAddress $ip -DohTemplate $dohUrl -AllowFallbackToUdp $False -AutoUpgrade $True
+$adapter = Get-NetAdapter | Where-Object Status -eq 'Up' | Select-Object -First 1
+Set-DnsClientServerAddress -InterfaceIndex $adapter.ifIndex -ServerAddresses $ip
+Write-Host "已成功将 $($adapter.Name) 的 DNS 设置为 $hostName (DoH)" -ForegroundColor Green</div>
+          </div>
+        </mdui-tab-panel>
+
+        <mdui-tab-panel slot="panel" value="macos" style="padding-top: 1rem;">
+          <p>打开终端 (Terminal)，复制粘贴并回车（兼容 bash / zsh / fish）：</p>
+          <div
+            style="position: relative; background: rgb(var(--mdui-color-surface-container)); border-radius: 0.5rem; overflow: hidden;">
+            <mdui-button-icon icon="content_copy" @click="copyCode('code-mac')"
+              style="position: absolute; top: 0.5rem; right: 0.5rem; z-index: 1;" title="复制"></mdui-button-icon>
+            <div id="code-mac"
+              style="padding: 1.25rem; padding-right: 3.5rem; overflow-x: auto; white-space: pre; font-family: monospace; font-size: 0.875rem;">bash -c '
+IP=$(dig +short {{ selectedProvider?.hostname }} | grep "^[0-9]" | head -n1)
+if [ -n "$IP" ]; then
+sudo networksetup -setdnsservers Wi-Fi $IP
+echo "Wi-Fi DNS 已设置为 $IP ({{ selectedProvider?.hostname }})"
+echo "注意: macOS 终端仅支持配置基础 DNS。完整 DoH 需通过官方描述文件安装。"
+else
+echo "解析 IP 失败"
+fi'</div>
+          </div>
+        </mdui-tab-panel>
+
+        <mdui-tab-panel slot="panel" value="linux" style="padding-top: 1rem;">
+          <p>打开终端，复制粘贴并回车（兼容 bash / zsh / fish）：</p>
+          <div
+            style="position: relative; background: rgb(var(--mdui-color-surface-container)); border-radius: 0.5rem; overflow: hidden;">
+            <mdui-button-icon icon="content_copy" @click="copyCode('code-linux')"
+              style="position: absolute; top: 0.5rem; right: 0.5rem; z-index: 1;" title="复制"></mdui-button-icon>
+            <div id="code-linux"
+              style="padding: 1.25rem; padding-right: 3.5rem; overflow-x: auto; white-space: pre; font-family: monospace; font-size: 0.875rem;">bash -c '
+IP=$(dig +short {{ selectedProvider?.hostname }} | grep "^[0-9]" | head -n1)
+if [ -n "$IP" ]; then
+sudo mkdir -p /etc/systemd/resolved.conf.d
+echo -e "[Resolve]\nDNS=$IP\nDNSOverTLS=yes" | sudo tee /etc/systemd/resolved.conf.d/dns.conf &gt; /dev/null
+sudo systemctl restart systemd-resolved
+echo "已配置加密 DNS (IP: $IP) 并重启服务。"
+else
+echo "解析 IP 失败"
+fi'</div>
+          </div>
+        </mdui-tab-panel>
+      </mdui-tabs>
+    </div>
+    <mdui-button slot="action" variant="text" @click="dialogOpen = false">关闭</mdui-button>
+  </mdui-dialog>
+
+  <mdui-dialog :open="settingsOpen" @closed="settingsOpen = false" close-on-esc close-on-overlay-click fullscreen>
+    <mdui-dialog-title>节点管理与高级设置</mdui-dialog-title>
+    <mdui-tabs :value="settingsMode" @change="settingsMode = $event.target.value" placement="top">
+      <mdui-tab value="gui">图形界面</mdui-tab>
+      <mdui-tab value="json">JSON 源文件编辑</mdui-tab>
+
+      <mdui-tab-panel slot="panel" value="gui" style="padding-top: 1rem;">
+        <div style="max-height: 50vh; overflow-y: auto;">
+          <mdui-list>
+            <mdui-list-item v-for="(p, i) in providers" :key="i">
+              <div style="font-weight: 500;">{{ p.name }}</div>
+              <div style="font-size: 0.75rem; color: rgb(var(--mdui-color-on-surface-variant)); word-break: break-all;">
+                {{ p.url }}</div>
+              <mdui-button-icon slot="end-icon" icon="delete" @click="removeProvider(i)"></mdui-button-icon>
+            </mdui-list-item>
+          </mdui-list>
+        </div>
+        <div
+          style="display: flex; gap: 1rem; align-items: flex-end; margin-top: 1rem; padding: 1rem; background: rgb(var(--mdui-color-surface-container)); border-radius: 0.5rem; flex-wrap: wrap;">
+          <mdui-text-field label="节点名称 (如: 阿里DNS)" :value="newProvider.name"
+            @input="newProvider.name = $event.target.value" style="flex: 1; min-width: 120px;"></mdui-text-field>
+          <mdui-text-field label="DoH URL (https://...)" :value="newProvider.url"
+            @input="newProvider.url = $event.target.value" style="flex: 2; min-width: 200px;"></mdui-text-field>
+          <mdui-button @click="addProvider" variant="tonal" icon="add">添加</mdui-button>
+        </div>
+
+        <div style="display: flex; width: 100%; justify-content: space-between; margin-top: 1rem;">
+          <mdui-button variant="text" @click="resetProviders">恢复默认列表</mdui-button>
+          <mdui-button variant="filled" @click="saveSettings">保存修改</mdui-button>
+        </div>
+      </mdui-tab-panel>
+
+      <mdui-tab-panel slot="panel" value="json" style="padding-top: 1rem;">
+        <mdui-text-field type="text" autosize min-rows="15" max-rows="20" :value="jsonProvidersStr"
+          @input="jsonProvidersStr = $event.target.value" style="font-family: monospace;"></mdui-text-field>
+        <div style="display: flex; width: 100%; justify-content: space-between; margin-top: 1rem;">
+          <mdui-button variant="text" @click="resetProviders">恢复默认列表</mdui-button>
+          <mdui-button variant="filled" @click="saveJsonSettings">应用 JSON 并保存</mdui-button>
+        </div>
+      </mdui-tab-panel>
+    </mdui-tabs>
+    <input type="file" ref="importFile" accept=".json" style="display: none;" @change="importProviders($event)">
+    <mdui-button slot="action" variant="tonal" icon="file_upload" @click="$refs.importFile.click()">导入配置</mdui-button>
+    <mdui-button slot="action" variant="tonal" icon="file_download" @click="exportProviders">导出配置</mdui-button>
+    <mdui-button slot="action" variant="text" @click="settingsOpen = false">关闭</mdui-button>
+  </mdui-dialog>
+
+  <script type="module" src="app.js"></script>
+</body>
+
+</html>
