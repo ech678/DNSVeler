@@ -62,7 +62,7 @@
 
 ```bash
 # 克隆仓库
-git clone https://github.com/<your-username>/DNSVeler.git
+git clone https://github.com/ech678/DNSVeler.git
 
 # 进入目录
 cd DNSVeler
@@ -73,8 +73,9 @@ python3 -m http.server 8000
 然后访问 `http://localhost:8000` 即可。
 
 ### 在线体验
-*(此处可替换为您部署后的 GitHub Pages 或 Vercel 链接)*
-👉 [在线演示地址 (Placeholder)](https://<your-username>.github.io/DNSVeler)
+
+👉 **主站 (Cloudflare Pages)**：[https://dnsveler.pages.dev/](https://dnsveler.pages.dev/)
+👉 **镜像站 (备用域名)**：[https://dnsveler.kmt.lol](https://dnsveler.kmt.lol)
 
 ---
 
@@ -91,6 +92,21 @@ python3 -m http.server 8000
 4. **同源策略 (CORS) 与网络可达性限制**：
    - 如果测速卡片显示“测试失败”，可能是由于跨境网络连接超时（超时时间设为 5000ms）。
    - 或者是因为该 DoH 服务商的 API 未设置 `CORS` 响应头，导致浏览器安全策略拦截了请求。
+
+---
+
+## 🔒 DNS 安全与隐私防范提示
+
+在使用和选择 DNS 服务时，建议您注意以下安全与隐私问题：
+
+1. **明文 DNS (UDP/TCP 53) 的安全隐患**：
+   - 传统的 53 端口明文 DNS 查询在传输中完全没有加密。处于传输链路上的任何中间节点（如运营商、路由器）都能轻易记录您的域名访问记录，甚至实施 **DNS 劫持或污染**，诱导用户访问恶意网站。
+2. **为什么推荐加密 DNS (DoH/DoT)**：
+   - **DNS-over-HTTPS (DoH)** 和 **DNS-over-TLS (DoT)** 使用 TLS 安全通道封装 DNS 数据包。这能有效阻断中间人窃听与篡改，保障连接安全。
+3. **如何规避加密 DNS 带来的二次隐私问题**：
+   - **服务商信任问题**：虽然中间人无法窥探，但**您所连接的 DoH 节点服务商将完全获知您的所有域名请求记录**。请务必选择有严格隐私保护政策的知名服务商（例如 Aliyun, DNSPod, Cloudflare, Quad9, AdGuard 等），尽量避免使用未知来源的公共 DoH 节点。
+   - **ECS (EDNS Client Subnet) 泄露**：部分 DNS 服务商在向权威 DNS 转发您的请求时，会附带您的大致 IP 网段，以便 CDN 服务做就近解析。如果您非常在意物理位置隐私，建议选用支持**无 ECS (No-ECS / No-Tracking)** 的节点。
+   - **避免回退泄露**：在系统配置 DoH 时，除非必要，建议设置“不允许回退到普通 UDP 查询”，防止在 DoH 偶尔超时的情况下回退为明文查询，导致记录泄露。
 
 ---
 
